@@ -37,6 +37,7 @@ On-screen messages from Beep Beep and Salty also need [Modern Overlay](https://g
 ## Good to know
 
 - The zip is rebuilt every day with the newest version of each plugin.
+- **Linux**: every new pack is [tested in EDMC on Linux](https://github.com/Duceowen/EDMC-Megapack/actions/workflows/build.yml) before it goes up. Side-Kick needs `xclip` to copy systems, and Beep Beep needs a sound player such as `paplay` or `ffplay`.
 - Something broken? Open an issue on that plugin's own page, linked in the table.
 - Pictures use made-up commanders.
 

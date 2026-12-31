@@ -1,6 +1,7 @@
 name: Build the Megapack
 
 # One release that always holds the newest version of every plugin.
+# A pack that fails the Linux test is not published.
 on:
   push:
     branches: [main]
@@ -16,14 +17,40 @@ concurrency: megapack
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
 
       - name: Build the zip from the newest releases
-        run: python3 build.py
+        run: python build.py
+
+      - name: Get the newest EDMC and a virtual screen
+        run: |
+          tag=$(gh release view -R EDCD/EDMarketConnector --json tagName --jq .tagName)
+          echo "EDMC $tag"
+          git -c advice.detachedHead=false clone -q --depth 1 -b "$tag" https://github.com/EDCD/EDMarketConnector.git ../edmc
+          pip install -q -r ../edmc/requirements.txt
+          (cd ../edmc && XDG_DATA_HOME="$PWD/first-start" python -c "import update; update.check_for_datafile_updates(); update.check_for_fdev_updates()")
+          ls ../edmc/first-start/EDMarketConnector
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb openbox xclip imagemagick libtk8.6 fonts-dejavu-core > /dev/null
+
+      - name: Run EDMC with all five plugins, without internet
+        run: |
+          sudo unshare -n -- bash -c "ip link set lo up; exec sudo -u $USER env PATH='$PATH' LD_LIBRARY_PATH='$LD_LIBRARY_PATH' LANG=C.UTF-8 \
+            xvfb-run -a -s '-screen 0 1600x1000x24' bash -c 'openbox & exec python tests/linux.py ../edmc EDMC-Megapack.zip shots'"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-pictures
+          path: shots
 
       - name: Publish if a plugin has a new version
         run: |
