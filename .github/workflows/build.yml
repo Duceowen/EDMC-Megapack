@@ -1,0 +1,44 @@
+name: Build the Megapack
+
+# One release that always holds the newest version of every plugin.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: megapack
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the zip from the newest releases
+        run: python3 build.py
+
+      - name: Publish if a plugin has a new version
+        run: |
+          {
+            echo "Download **EDMC-Megapack.zip** below and follow the [install steps](https://github.com/Duceowen/EDMC-Megapack#install)."
+            echo
+            echo "In this build:"
+            echo
+            cat versions.md
+          } > notes.md
+          if ! gh release view megapack > /dev/null 2>&1; then
+            gh release create megapack EDMC-Megapack.zip --title "EDMC Megapack" --notes-file notes.md --latest
+          elif [ "$(gh release view megapack --json body --jq .body | tr -d '\r')" != "$(cat notes.md)" ]; then
+            gh release upload megapack EDMC-Megapack.zip --clobber
+            gh release edit megapack --notes-file notes.md
+          else
+            echo "Nothing new."
+          fi
